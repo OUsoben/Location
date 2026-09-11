@@ -4,63 +4,644 @@
   <title>Leaflet Map with Coordinates</title>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- Modern Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  
   <style>
+    :root {
+      --primary-color: #4f46e5; /* Modern Indigo */
+      --primary-hover: #4338ca;
+      --secondary-color: #ef4444; /* Alert Red */
+      --secondary-hover: #dc2626;
+      --bg-color: rgba(255, 255, 255, 0.9);
+      --border-color: rgba(0, 0, 0, 0.08);
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      background-color: #f3f4f6;
+    }
+
     #map {
-      height: 100vh; /* full page */
+      height: 100vh;
       width: 100%;
+      z-index: 1;
     }
-    #input-box {
+
+    /* Beautiful Collapsible Sidebar on the left */
+    .sidebar {
       position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: white;
-      padding: 10px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      top: 16px;
+      left: 16px;
+      bottom: 16px;
+      width: 380px;
+      background: var(--bg-color);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: var(--shadow-lg);
+      border-radius: 16px;
       z-index: 1000;
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
+
+    .sidebar.collapsed {
+      transform: translateX(-412px);
+    }
+
+    /* Sidebar Header */
+    .sidebar-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      background: #e0e7ff;
+      color: var(--primary-color);
+      padding: 8px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .header-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .sidebar-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Scrollable Sidebar Content */
+    .sidebar-content {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Scrollbar Styling */
+    .sidebar-content::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar-content::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .sidebar-content::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 10px;
+    }
+    .sidebar-content::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    /* Form and Textarea */
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-main);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
     textarea {
-      width: 400px;
-      height: 100px;
+      width: 100%;
+      height: 120px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      background: white;
+      color: var(--text-main);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      resize: none;
+      transition: all 0.25s ease;
     }
-    button {
-      margin-top: 5px;
-      padding: 5px 10px;
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+
+    /* Action Buttons */
+    .button-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary-color) 0%, #6366f1 100%);
+      color: white;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, var(--primary-hover) 0%, #4f46e5 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background: white;
+      color: var(--text-main);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-secondary:hover {
+      background: #f9fafb;
+      border-color: rgba(0, 0, 0, 0.15);
+    }
+
+    /* Sample helper links */
+    .sample-link-container {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: -6px;
+    }
+
+    .sample-link {
+      font-size: 0.75rem;
+      color: var(--primary-color);
+      text-decoration: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: color 0.15s ease;
+    }
+
+    .sample-link:hover {
+      color: var(--primary-hover);
+      text-decoration: underline;
+    }
+
+    /* Plotted list header & style */
+    .location-list-section {
+      display: none;
+      margin-top: 4px;
+    }
+
+    .location-list-header {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .location-count {
+      background: #e0e7ff;
+      color: var(--primary-color);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .location-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 6px;
+      background: rgba(249, 250, 251, 0.4);
+    }
+
+    .location-list::-webkit-scrollbar {
+      width: 4px;
+    }
+    .location-list::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.08);
+      border-radius: 10px;
+    }
+
+    .location-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: white;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .location-item:hover {
+      border-color: var(--primary-color);
+      background: #f5f3ff;
+      transform: translateX(2px);
+    }
+
+    .location-item-icon {
+      color: var(--primary-color);
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+    }
+
+    .location-details {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .location-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .location-coords {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      margin-top: 1px;
+    }
+
+    /* Left Floating Toggle Button */
+    .toggle-btn {
+      position: absolute;
+      top: 16px;
+      left: 396px; /* 16px offset + 380px width */
+      width: 40px;
+      height: 40px;
+      background: white;
+      border-radius: 50%;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 1000;
+      transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s ease, background-color 0.2s ease;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+    }
+
+    .sidebar.collapsed + .toggle-btn {
+      left: 16px;
+    }
+
+    .toggle-btn:hover {
+      background: #f9fafb;
+      transform: scale(1.05);
+    }
+
+    .toggle-btn svg {
+      width: 16px;
+      height: 16px;
+      color: var(--text-main);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Rotate arrow icon when panel is collapsed */
+    .sidebar.collapsed + .toggle-btn svg {
+      transform: rotate(180deg);
+    }
+
+    /* Leaflet Overrides for modern theme */
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: var(--shadow-lg) !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+    }
+
+    .leaflet-control-zoom a {
+      background-color: rgba(255, 255, 255, 0.9) !important;
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-color) !important;
+      color: var(--text-main) !important;
+      transition: all 0.2s ease;
+      font-weight: 600;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background-color: white !important;
+      color: var(--primary-color) !important;
+    }
+
+    /* Popup Styling */
+    .leaflet-popup-content-wrapper {
+      background: rgba(255, 255, 255, 0.95) !important;
+      backdrop-filter: blur(8px);
+      border-radius: 12px !important;
+      box-shadow: var(--shadow-lg) !important;
+      color: var(--text-main) !important;
+      border: 1px solid var(--border-color);
+    }
+
+    .leaflet-popup-tip {
+      background: rgba(255, 255, 255, 0.95) !important;
+    }
+
+    .leaflet-popup-content {
+      font-family: 'Inter', sans-serif !important;
+      font-size: 0.8rem !important;
+      line-height: 1.4 !important;
+      margin: 12px 14px !important;
+    }
+
+    /* Responsive Design for Mobile Support */
+    @media (max-width: 500px) {
+      .sidebar {
+        width: calc(100% - 32px);
+        height: 340px;
+        bottom: 16px;
+        top: auto;
+        left: 16px;
+      }
+      
+      .sidebar.collapsed {
+        transform: translateY(356px);
+      }
+      
+      .toggle-btn {
+        top: auto;
+        bottom: 366px;
+        left: 50% !important;
+        transform: translateX(-50%) rotate(90deg);
+      }
+      
+      .sidebar.collapsed + .toggle-btn {
+        bottom: 16px;
+        transform: translateX(-50%) rotate(-90deg);
+      }
+
+      .sidebar.collapsed + .toggle-btn svg {
+        transform: none;
+      }
     }
   </style>
 </head>
 <body>
-  <div id="input-box">
-    <textarea id="coords" placeholder="Paste LAT, LNG here (e.g. 11.5615, 104.92117)..."></textarea><br>
-    <button onclick="plotMarkers()">Plot Markers</button>
+
+  <!-- Floating Sidebar on the Left -->
+  <div id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+        </svg>
+      </div>
+      <div class="header-info">
+        <span class="sidebar-title">TrackLocation</span>
+        <span class="sidebar-subtitle">Plot & visualize coordinates</span>
+      </div>
+    </div>
+
+    <div class="sidebar-content">
+      <div class="input-group">
+        <span class="input-label">Paste Coordinates</span>
+        <textarea id="coords" placeholder="Lat, Lng (one pair per line)...&#10;e.g. 11.5621, 104.9228&#10;11.5564, 104.9282"></textarea>
+      </div>
+
+      <div class="sample-link-container">
+        <span class="sample-link" onclick="loadSampleData()">✨ Load Sample Data</span>
+      </div>
+
+      <div class="button-group">
+        <button class="btn btn-primary" onclick="plotMarkers()">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" style="width:16px; height:16px;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.446 1.202-.859a12.01 12.01 0 0 0 3.218-3.116A12.01 12.01 0 0 0 22 12c0-3.18-1.238-6.073-3.262-8.219a12.016 12.016 0 0 0-3.218-3.116L15 11.25M9 6.75H5.497M9 6.75h6" />
+          </svg>
+          Plot Markers
+        </button>
+        <button class="btn btn-secondary" onclick="clearMarkers()">Clear</button>
+      </div>
+
+      <!-- Plotted Locations List -->
+      <div id="location-list-section" class="location-list-section">
+        <div class="location-list-header">
+          <span>Plotted Locations</span>
+          <span id="location-count" class="location-count">0</span>
+        </div>
+        <div id="location-list" class="location-list"></div>
+      </div>
+    </div>
   </div>
+
+  <!-- Left Sidebar Toggle Button -->
+  <div class="toggle-btn" onclick="toggleSidebar()">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+    </svg>
+  </div>
+
+  <!-- Full Screen Map -->
   <div id="map"></div>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  
   <script>
-    // Initialize map centered around Phnom Penh
-    const map = L.map('map').setView([11.55, 104.9], 12);
+    let markers = [];
 
-    // Add OpenStreetMap tiles
+    // Initialize map centered around Phnom Penh
+    const map = L.map('map', { zoomControl: false }).setView([11.55, 104.9], 12);
+
+    // Reposition zoom controls to top right to keep left side clean
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Add high quality, clean MapTiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
+    // Toggle Sidebar collapse
+    function toggleSidebar() {
+      const sidebar = document.getElementById("sidebar");
+      sidebar.classList.toggle("collapsed");
+    }
+
+    // Load Phnom Penh Landmarks sample data
+    function loadSampleData() {
+      document.getElementById("coords").value = 
+        "11.5621, 104.9228 // Wat Phnom\n" +
+        "11.5564, 104.9282 // Independence Monument\n" +
+        "11.5492, 104.9174 // Tuol Sleng Museum";
+      plotMarkers();
+    }
+
+    // Plot parsed coordinates as markers
     function plotMarkers() {
-      const input = document.getElementById("coords").value.trim().split("\n");
-      input.forEach(line => {
+      const inputText = document.getElementById("coords").value.trim();
+      if (!inputText) return;
+
+      // Clear any existing markers first
+      markers.forEach(marker => map.removeLayer(marker));
+      markers = [];
+
+      const lines = inputText.split("\n");
+      const pointsToFit = [];
+
+      lines.forEach((line) => {
+        // Match numbers, allowing spaces, commas, comments
         const match = line.match(/([-]?\d+\.?\d*),\s*([-]?\d+\.?\d*)/);
         if (match) {
           const lat = parseFloat(match[1]);
           const lng = parseFloat(match[2]);
-          L.marker([lat, lng]).addTo(map)
-            .bindPopup(`Lat: ${lat}, Lng: ${lng}`)
-            .openPopup();
+          
+          // Try to extract comments as custom names if available (e.g. "// Wat Phnom")
+          let pointName = `Location ${markers.length + 1}`;
+          const commentMatch = line.match(/\/\/\s*(.+)$/);
+          if (commentMatch && commentMatch[1]) {
+            pointName = commentMatch[1].trim();
+          }
+
+          const popupContent = `
+            <div style="font-weight: 700; color: #1f2937; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">📍 ${pointName}</div>
+            <div style="font-size: 0.75rem; color: #6b7280; font-family: monospace;">Lat: ${lat.toFixed(5)}<br>Lng: ${lng.toFixed(5)}</div>
+          `;
+
+          const marker = L.marker([lat, lng]).addTo(map)
+            .bindPopup(popupContent);
+
+          markers.push(marker);
+          pointsToFit.push([lat, lng]);
         }
+      });
+
+      updateLocationList();
+
+      // Automatically focus on and scale the map to show all plotted points
+      if (pointsToFit.length > 0) {
+        const bounds = L.latLngBounds(pointsToFit);
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+      }
+    }
+
+    // Clear all active markers
+    function clearMarkers() {
+      markers.forEach(marker => map.removeLayer(marker));
+      markers = [];
+      updateLocationList();
+      document.getElementById("coords").value = "";
+    }
+
+    // Update list in the sidebar
+    function updateLocationList() {
+      const container = document.getElementById("location-list");
+      const section = document.getElementById("location-list-section");
+      const countSpan = document.getElementById("location-count");
+
+      container.innerHTML = "";
+
+      if (markers.length === 0) {
+        section.style.display = "none";
+        return;
+      }
+
+      section.style.display = "block";
+      countSpan.textContent = markers.length;
+
+      markers.forEach((marker, index) => {
+        const latLng = marker.getLatLng();
+        
+        // Extract marker popup content title if possible
+        const popupText = marker.getPopup().getContent();
+        let pointName = `Point ${index + 1}`;
+        const nameMatch = popupText.match(/📍\s*([^<]+)/);
+        if (nameMatch && nameMatch[1]) {
+          pointName = nameMatch[1].trim();
+        }
+
+        const item = document.createElement("div");
+        item.className = "location-item";
+        item.onclick = () => {
+          map.setView(latLng, 15);
+          marker.openPopup();
+        };
+
+        item.innerHTML = `
+          <div class="location-item-icon">📍</div>
+          <div class="location-details">
+            <span class="location-title">${pointName}</span>
+            <span class="location-coords">${latLng.lat.toFixed(5)}, ${latLng.lng.toFixed(5)}</span>
+          </div>
+        `;
+
+        container.appendChild(item);
       });
     }
   </script>
